@@ -5,18 +5,40 @@ import { createSqliteNewsDB } from "./sqlite-db";
 
 declare var self: Worker;
 
-const conn = new Database("news.db");
-sqliteVec.load(conn);
-
-const db = createSqliteNewsDB(conn);
-await db.init();
-
-postMessage("started");
+export interface FetchingService {
+  start(): Promise<void>;
+}
 
 const FETCH_INTERVAL = 5000;
 
-while (true) {
-  postMessage("running");
-  await service.runPending(db);
-  await Bun.sleep(FETCH_INTERVAL);
-}
+const init = (conn: Database) => {
+  sqliteVec.load(conn);
+  return createSqliteNewsDB(conn);
+};
+
+const start = async (db: ReturnType<typeof createSqliteNewsDB>) => {
+  await db.init();
+
+  postMessage("started");
+
+  while (true) {
+    postMessage("running");
+    await service.runPending(db);
+    await Bun.sleep(FETCH_INTERVAL);
+  }
+};
+
+export const createFetchingService = (
+  dbPath: string = "news.db",
+): FetchingService => {
+  const conn = new Database(dbPath);
+  const db = init(conn);
+
+  return {
+    start: () => start(db),
+  };
+};
+
+// Auto-start when run as a worker
+const fetchingService = createFetchingService();
+fetchingService.start();

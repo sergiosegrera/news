@@ -19,6 +19,12 @@ export type Source = {
   next_run_date: Date;
 };
 
+export type User = {
+  id: string;
+  user_embedding: Float32Array;
+  created_at: Date;
+};
+
 // export type RunStatus = "pending" | "processing" | "completed" | "failed";
 
 // export type Run = {

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Items from "@/components/items";
+import Recommendations from "@/components/recommendations";
 
 export default function Home() {
   return (
@@ -10,7 +11,14 @@ export default function Home() {
           Sources
         </Link>
       </div>
-      <Items />
+      <div className="flex flex-col lg:flex-row gap-8">
+        {/* <div className="flex-1">
+          <Items />
+        </div> */}
+        {/* <div className="w-full lg:w-96"> */}
+        <Recommendations />
+        {/* </div> */}
+      </div>
     </>
   );
 }

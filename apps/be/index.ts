@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import * as sqliteVec from "sqlite-vec";
 import { addSource } from "./src/service";
 import { createSqliteNewsDB } from "./src/sqlite-db";
+import { createUserEmbeddingService } from "./src/user-embedding-service";
 
 // Database.setCustomSQLite("/usr/local/opt/sqlite3/lib/libsqlite3.dylib");
 // const feed = "https://news.ycombinator.com/rss"
@@ -14,6 +15,9 @@ sqliteVec.load(conn);
 const db = createSqliteNewsDB(conn);
 
 await db.init();
+
+// Initialize user embedding service
+const embeddingService = createUserEmbeddingService(db);
 
 // Start the fetching service in a worker
 const worker = new Worker("./src/fetching-service.ts");
@@ -42,12 +46,14 @@ const mapTime = (t: string) => {
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "http://localhost:3001",
-  "Access-Control-Allow-Methods": "GET, POST",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type",
   "Access-Control-Allow-Credentials": "true",
   "Access-Control-Max-Age": "86400",
   "Content-Type": "application/json",
 };
+
+// addSource(db, "https://news.ycombinator.com/rss");
 
 Bun.serve({
   port: 3000,
@@ -78,6 +84,9 @@ Bun.serve({
       },
     },
     "/api/source": {
+      OPTIONS: () => {
+        return new Response(null, { headers: CORS_HEADERS });
+      },
       GET: async () => {
         const sources = await db.getSources();
         return new Response(JSON.stringify(sources), {
@@ -96,9 +105,70 @@ Bun.serve({
 
         const source = await addSource(db, body.url);
 
-        return new Response(JSON.stringify(source), {
+        return new Response(JSON.stringify({ success: true }), {
           headers: CORS_HEADERS,
         });
+      },
+    },
+    "/api/recommendations": {
+      GET: async (req) => {
+        const url = new URL(req.url);
+        const userId = url.searchParams.get("userId") || "anonymous";
+        const limit = url.searchParams.get("limit") || "30";
+        const days = url.searchParams.get("days") || "7";
+
+        try {
+          const recommendations = await embeddingService.getRankedItems(
+            userId,
+            parseInt(limit, 10),
+            parseInt(days, 10),
+          );
+
+          return new Response(JSON.stringify(recommendations), {
+            headers: CORS_HEADERS,
+          });
+        } catch (error) {
+          return new Response(JSON.stringify({ error: error.message }), {
+            headers: CORS_HEADERS,
+            status: 500,
+          });
+        }
+      },
+    },
+    "/api/interactions/click": {
+      OPTIONS: () => {
+        return new Response(null, { headers: CORS_HEADERS });
+      },
+      POST: async (req) => {
+        try {
+          const body = (await req.json()) as {
+            userId?: string;
+            itemId: string;
+          };
+
+          if (!body.itemId) {
+            return new Response(
+              JSON.stringify({ error: "itemId is required" }),
+              {
+                headers: CORS_HEADERS,
+                status: 400,
+              },
+            );
+          }
+
+          const userId = body.userId || "anonymous";
+          await embeddingService.handleUserClick(userId, body.itemId);
+
+          return new Response(JSON.stringify({ success: true }), {
+            headers: CORS_HEADERS,
+          });
+        } catch (error) {
+          console.error(error);
+          return new Response(JSON.stringify({ error: error.message }), {
+            headers: CORS_HEADERS,
+            status: 500,
+          });
+        }
       },
     },
   },

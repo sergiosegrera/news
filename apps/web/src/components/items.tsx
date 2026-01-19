@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useItem } from "@/lib/api/get-item";
+import { useRecordClick } from "@/lib/api/record-interaction";
 
 export function decodeEntities(input: string): string {
   return input
@@ -40,6 +41,13 @@ const relativeDate = (date: Date) => {
 const Posts = () => {
   const [time, setTime] = useState<"day" | "week" | "month" | "year">("week");
   const { data } = useItem(time);
+  const [userId] = useState("default-user"); // In a real app, this would come from auth
+  const recordClick = useRecordClick();
+
+  const handleItemClick = (itemId: string) => {
+    recordClick.mutate({ userId, itemId });
+  };
+
   return (
     <div className="flex flex-col gap-2">
       <div className="flex gap-2">
@@ -53,7 +61,7 @@ const Posts = () => {
           <li key={post.id} className="flex items-baseline overflow-hidden gap-2">
             <span className="font-mono w-8 text-slate-500 text-right">{i + 1}.</span>
             <div className="flex flex-col">
-              <a href={post.link}>{decodeEntities(post.title)}</a>
+              <a href={post.link} onClick={() => handleItemClick(post.id)}>{decodeEntities(post.title)}</a>
               <div className="flex gap-2">
                 <a href={post.link} className="line-clamp-1 text-xs text-slate-500 hover:underline">({getDomain(post.link)})</a>
                 <span className="text-xs text-slate-500">{relativeDate(new Date(post.pub_date))} ago</span>
