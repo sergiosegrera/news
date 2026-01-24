@@ -1,33 +1,35 @@
 import { useQuery } from "@tanstack/react-query";
-import { z } from "zod";
-import { getBaseUrl } from "@/lib/config";
-
-const Recommendation = z.object({
-  id: z.string(),
-  link: z.string(),
-  title: z.string(),
-  pub_date: z.string(),
-  similarity: z.number().nullable(),
-});
+import { api } from "./client";
 
 const getRecommendations = async (
   userId: string,
   limit: number = 30,
   days: number = 7,
 ) => {
-  const url = new URL(`${getBaseUrl()}/api/recommendations`);
+  const { data, error } = await api.api.recommendations.get({
+    query: {
+      userId,
+      limit: limit.toString(),
+      days: days.toString(),
+    },
+  });
 
-  url.searchParams.set("userId", userId);
-  url.searchParams.set("limit", limit.toString());
-  url.searchParams.set("days", days.toString());
+  if (error) {
+    throw new Error("Failed to fetch recommendations");
+  }
 
-  const response = await fetch(url);
+  // Handle case where API returns error object
+  if (data && "error" in data) {
+    throw new Error(data.error);
+  }
 
-  const data = await response.json();
-
-  const recommendations = Recommendation.array().parse(data);
-
-  return recommendations;
+  return data as Array<{
+    id: string;
+    title: string;
+    link: string;
+    pub_date: Date;
+    similarity: number;
+  }>;
 };
 
 export const useRecommendations = (userId: string, enabled: boolean = true) => {

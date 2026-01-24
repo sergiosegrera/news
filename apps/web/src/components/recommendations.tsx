@@ -48,7 +48,16 @@ const Recommendations = () => {
   };
 
   const formatSimilarity = (similarity: number) => {
-    return Math.round((1 - similarity / 2) * 100);
+    return Math.round(similarity * 100);
+  };
+
+  const getMatchColor = (similarity: number) => {
+    const percent = similarity * 100;
+    if (percent >= 80) return "text-emerald-600";
+    if (percent >= 60) return "text-green-600";
+    if (percent >= 40) return "text-yellow-600";
+    if (percent >= 20) return "text-orange-600";
+    return "text-red-600";
   };
 
   useEffect(() => {
@@ -79,7 +88,7 @@ const Recommendations = () => {
                 {relativeDate(new Date(item.pub_date))} ago
               </span>
               {item.similarity && (
-                <span className="text-xs text-green-600 font-medium">
+                <span className={`text-xs font-medium ${getMatchColor(item.similarity)}`}>
                   {formatSimilarity(item.similarity)}% match
                 </span>
               )}

@@ -26,11 +26,30 @@ export const runFeed = async (db: NewsDB, source_id: string) => {
     const feedItems = await parseFeedItems(source.feed_url);
     console.log(`Found ${feedItems.length} items`);
 
-    const items = await Promise.all(feedItems.map((item) => embedItem(item)));
+    // Filter out items with empty titles
+    const validItems = feedItems.filter(
+      (item) => item.title && item.title.trim().length > 0,
+    );
+    console.log(`${validItems.length} items have valid titles`);
+
+    // Embed items, skipping any that fail
+    const items = [];
+    for (const item of validItems) {
+      try {
+        const embedded = await embedItem(item);
+        items.push(embedded);
+      } catch (err) {
+        console.warn(`Failed to embed item "${item.title}": ${err}`);
+      }
+    }
     console.log(`Embedded ${items.length} items`);
 
-    await db.addItems(source.id, items);
-    console.log(`Added ${items.length} items`);
+    if (items.length > 0) {
+      await db.addItems(source.id, items);
+      console.log(`Added ${items.length} items`);
+    } else {
+      console.log("No items to add");
+    }
 
     const next_run_date = new Date(Date.now() + FETCH_INTERVAL);
 

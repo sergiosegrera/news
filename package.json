@@ -1,11 +1,6 @@
 {
   "name": "news",
   "module": "index.ts",
-  "type": "module",
-  "private": true,
-  "scripts": {
-    "dev": "turbo dev"
-  },
   "devDependencies": {
     "@types/bun": "latest",
     "turbo": "^2.7.5"
@@ -14,6 +9,12 @@
     "typescript": "^5"
   },
   "packageManager": "bun@1.3.0",
+  "private": true,
+  "scripts": {
+    "dev": "turbo dev",
+    "psql": "psql postgresql://postgres:postgres@localhost:5432/app"
+  },
+  "type": "module",
   "workspaces": [
     "apps/*"
   ]

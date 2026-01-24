@@ -1,25 +1,17 @@
 import { useMutation } from "@tanstack/react-query";
-import { getBaseUrl } from "@/lib/config";
+import { api } from "./client";
 
 const recordClick = async (userId: string, itemId: string) => {
-  const url = `${getBaseUrl()}/api/interactions/click`;
-
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      userId,
-      itemId,
-    }),
+  const { data, error } = await api.api.interactions.click.post({
+    userId,
+    itemId,
   });
 
-  if (!response.ok) {
+  if (error) {
     throw new Error("Failed to record interaction");
   }
 
-  return response.json();
+  return data;
 };
 
 export const useRecordClick = () => {

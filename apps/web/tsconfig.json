@@ -19,7 +19,9 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@apps/be": ["../be/index.ts"],
+      "@apps/be/*": ["../be/*"]
     }
   },
   "include": [

@@ -1,27 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
-import { z } from "zod";
-import { getBaseUrl } from "@/lib/config";
-
-const Source = z.object({
-  id: z.string(),
-  link: z.string(),
-  title: z.string(),
-  favicon_url: z.string().optional(),
-  description: z.string().optional(),
-  feed_url: z.string(),
-  next_run_date: z.string(),
-});
+import { api } from "./client";
 
 const getSource = async () => {
-  const url = new URL(`${getBaseUrl()}/api/source`);
+  const { data, error } = await api.api.source.get();
 
-  const response = await fetch(url);
+  if (error) {
+    throw new Error("Failed to fetch sources");
+  }
 
-  const data = await response.json();
+  if (!data || !Array.isArray(data)) {
+    console.error("Unexpected response:", data);
+    throw new Error("Invalid response format");
+  }
 
-  const sources = Source.array().parse(data);
-
-  return sources;
+  return data;
 };
 
 export const useSource = () => {

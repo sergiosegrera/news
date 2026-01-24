@@ -1,7 +1,7 @@
-import { Database } from "bun:sqlite";
-import * as sqliteVec from "sqlite-vec";
+import { SQL } from "bun";
+import type { NewsDB } from "./db";
+import { createPgNewsDB } from "./pg-db";
 import * as service from "./service";
-import { createSqliteNewsDB } from "./sqlite-db";
 
 declare var self: Worker;
 
@@ -11,12 +11,11 @@ export interface FetchingService {
 
 const FETCH_INTERVAL = 5000;
 
-const init = (conn: Database) => {
-  sqliteVec.load(conn);
-  return createSqliteNewsDB(conn);
+const init = (conn: SQL) => {
+  return createPgNewsDB(conn);
 };
 
-const start = async (db: ReturnType<typeof createSqliteNewsDB>) => {
+const start = async (db: NewsDB) => {
   await db.init();
 
   postMessage("started");
@@ -28,10 +27,8 @@ const start = async (db: ReturnType<typeof createSqliteNewsDB>) => {
   }
 };
 
-export const createFetchingService = (
-  dbPath: string = "news.db",
-): FetchingService => {
-  const conn = new Database(dbPath);
+export const createFetchingService = (db_url: string): FetchingService => {
+  const conn = new SQL(db_url);
   const db = init(conn);
 
   return {
@@ -39,6 +36,11 @@ export const createFetchingService = (
   };
 };
 
+const db_url = process.env.DATABASE_URL;
+if (!db_url) {
+  throw new Error("DATABASE_URL is not set");
+}
+
 // Auto-start when run as a worker
-const fetchingService = createFetchingService();
+const fetchingService = createFetchingService(db_url);
 fetchingService.start();

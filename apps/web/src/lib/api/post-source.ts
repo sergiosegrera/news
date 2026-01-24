@@ -1,23 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { getBaseUrl } from "@/lib/config";
+import { api } from "./client";
 
 const postSource = async (url: string) => {
-  const baseUrl = `${getBaseUrl()}/api/source`;
+  const { data, error } = await api.api.source.post({ url });
 
-  const response = await fetch(baseUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ url }),
-  });
-
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || "Failed to add source");
+  if (error) {
+    throw new Error("Failed to add source");
   }
 
-  return response.json();
+  return data;
 };
 
 export const usePostSource = () => {
@@ -26,7 +17,6 @@ export const usePostSource = () => {
   return useMutation({
     mutationFn: postSource,
     onSuccess: () => {
-      // Invalidate and refetch sources after adding a new one
       queryClient.invalidateQueries({ queryKey: ["source"] });
     },
   });
