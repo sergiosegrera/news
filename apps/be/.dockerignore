@@ -46,3 +46,6 @@ coverage
 *.swp
 *.swo
 *~
+
+# built app
+app
