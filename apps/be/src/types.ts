@@ -24,12 +24,3 @@ export type User = {
   user_embedding: Float32Array;
   created_at: Date;
 };
-
-// export type RunStatus = "pending" | "processing" | "completed" | "failed";
-
-// export type Run = {
-//   id: string;
-//   source_id: string;
-//   status: RunStatus;
-//   run_date: Date;
-// };

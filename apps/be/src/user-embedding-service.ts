@@ -1,3 +1,4 @@
+import CONFIG from "./config";
 import type { NewsDB } from "./db";
 
 /**
@@ -52,9 +53,9 @@ const updateEmbedding = (
   learningRate: number,
   decayFactor: number,
 ): Float32Array => {
-  const newEmbedding = new Float32Array(512);
+  const newEmbedding = new Float32Array(CONFIG.EMBEDDING_DIMENSIONS);
 
-  for (let i = 0; i < 512; i++) {
+  for (let i = 0; i < CONFIG.EMBEDDING_DIMENSIONS; i++) {
     // Apply decay to existing interests
     const decayed = currentEmbedding[i]! * decayFactor;
 
@@ -79,7 +80,7 @@ const cosineDistance = (
   let userMagnitude = 0;
   let itemMagnitude = 0;
 
-  for (let i = 0; i < 512; i++) {
+  for (let i = 0; i < CONFIG.EMBEDDING_DIMENSIONS; i++) {
     dotProduct += userEmbedding[i]! * itemEmbedding[i]!;
     userMagnitude += userEmbedding[i]! * userEmbedding[i]!;
     itemMagnitude += itemEmbedding[i]! * itemEmbedding[i]!;
@@ -149,17 +150,17 @@ const refreshUserEmbedding = async (
   }
 
   // Start with zero vector
-  const newEmbedding = new Float32Array(512);
+  const newEmbedding = new Float32Array(CONFIG.EMBEDDING_DIMENSIONS);
 
   // Average all item embeddings from interaction history
   for (const { embedding } of history) {
-    for (let i = 0; i < 512; i++) {
+    for (let i = 0; i < CONFIG.EMBEDDING_DIMENSIONS; i++) {
       newEmbedding[i]! += embedding[i]!;
     }
   }
 
   // Normalize
-  for (let i = 0; i < 512; i++) {
+  for (let i = 0; i < CONFIG.EMBEDDING_DIMENSIONS; i++) {
     newEmbedding[i] = newEmbedding[i]! / history.length;
   }
 
@@ -190,7 +191,7 @@ const getUserStats = async (
   let totalMagnitude = 0;
   for (const { embedding } of history) {
     let mag = 0;
-    for (let i = 0; i < 512; i++) {
+    for (let i = 0; i < CONFIG.EMBEDDING_DIMENSIONS; i++) {
       mag += embedding[i]! * embedding[i]!;
     }
     totalMagnitude += Math.sqrt(mag);

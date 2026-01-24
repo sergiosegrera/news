@@ -1,5 +1,6 @@
 import type { SQL } from "bun";
 import * as pgvector from "pgvector";
+import CONFIG from "./config";
 import type { NewsDB } from "./db";
 import type { Item, Source, User } from "./types";
 
@@ -18,16 +19,16 @@ const init = async (sql: SQL) => {
     )
   `;
 
-  await sql`
+  await sql.unsafe(`
     create table if not exists item (
       item_id text primary key,
       title text not null,
       link text not null unique,
       pub_date timestamptz not null,
       source_id text not null references source(source_id),
-      embedding vector(512)
+      embedding vector(${CONFIG.EMBEDDING_DIMENSIONS})
     )
-  `;
+  `);
 
   await sql`
     create index if not exists item_embedding_idx
@@ -35,13 +36,13 @@ const init = async (sql: SQL) => {
     with (lists = 100)
   `;
 
-  await sql`
+  await sql.unsafe(`
     create table if not exists "user" (
       user_id text primary key,
       created_at timestamptz not null,
-      embedding vector(512)
+      embedding vector(${CONFIG.EMBEDDING_DIMENSIONS})
     )
-  `;
+  `);
 
   await sql`
     create table if not exists user_interaction (
@@ -169,11 +170,11 @@ const getOrCreateUser = async (
       created_at: existingUser.created_at,
       user_embedding: existingUser.embedding
         ? new Float32Array(pgvector.fromSql(existingUser.embedding))
-        : new Float32Array(512),
+        : new Float32Array(CONFIG.EMBEDDING_DIMENSIONS),
     };
   }
 
-  const zeroEmbedding = new Float32Array(512);
+  const zeroEmbedding = new Float32Array(CONFIG.EMBEDDING_DIMENSIONS);
   const embedding = pgvector.toSql(Array.from(zeroEmbedding));
 
   await sql`
@@ -249,11 +250,14 @@ const getRankedItems = async (
   }>
 > => {
   // Validate embedding has correct dimensions
-  if (!user_embedding || user_embedding.length !== 512) {
+  if (
+    !user_embedding ||
+    user_embedding.length !== CONFIG.EMBEDDING_DIMENSIONS
+  ) {
     console.warn(
       `Invalid user embedding length: ${user_embedding?.length ?? 0}, using zero vector`,
     );
-    user_embedding = new Float32Array(512);
+    user_embedding = new Float32Array(CONFIG.EMBEDDING_DIMENSIONS);
   }
   const embedding = pgvector.toSql(Array.from(user_embedding));
 

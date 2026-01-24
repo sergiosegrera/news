@@ -1,16 +1,15 @@
 import { SQL } from "bun";
 import { createApp } from "./src/app";
+import CONFIG from "./src/config";
 import { createPgNewsDB } from "./src/pg-db";
 import { addSource } from "./src/service";
 import { createUserEmbeddingService } from "./src/user-embedding-service";
 
-const DB_URL = process.env.DATABASE_URL;
-
-if (!DB_URL) {
+if (!CONFIG.DATABASE_URL) {
   throw new Error("DATABASE_URL is not set");
 }
 
-const conn = new SQL(DB_URL);
+const conn = new SQL(CONFIG.DATABASE_URL);
 
 // Migrate the database
 const db = createPgNewsDB(conn);

@@ -7,7 +7,8 @@
     "./app": "./src/app.ts"
   },
   "scripts": {
-    "dev": "bun run --hot index.ts"
+    "dev": "bun run --hot index.ts",
+    "build": "bun build index.ts --target bun --outfile app"
   },
   "private": true,
   "devDependencies": {
@@ -17,7 +18,9 @@
     "typescript": "^5"
   },
   "dependencies": {
+    "@ai-sdk/openai": "^3.0.18",
     "@elysiajs/cors": "^1.4.1",
+    "ai": "^6.0.49",
     "elysia": "^1.4.22",
     "ollama": "^0.6.3",
     "pgvector": "^0.2.1",

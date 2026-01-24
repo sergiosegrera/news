@@ -1,4 +1,7 @@
+import { openai } from "@ai-sdk/openai";
+import { embedMany } from "ai";
 import ollama from "ollama";
+import CONFIG from "./config";
 import type { ParsedItem } from "./rss-parsers";
 import type { Item } from "./types";
 
@@ -7,18 +10,39 @@ export const embed = async (text: string): Promise<Float32Array> => {
     throw new Error("Cannot embed empty text");
   }
 
-  const response = await ollama.embed({
-    model: "qwen3-embedding:0.6b",
-    input: text.trim(),
-    dimensions: 512,
-  });
+  let embedding: number[];
 
-  const embedding = response.embeddings[0];
+  if (CONFIG.IS_DEVELOPMENT) {
+    // Use Ollama in development
+    const response = await ollama.embed({
+      model: "qwen3-embedding:0.6b",
+      input: text.trim(),
+      dimensions: CONFIG.EMBEDDING_DIMENSIONS,
+    });
 
-  if (!embedding || embedding.length === 0) {
-    throw new Error(
-      "Failed to generate embedding - Ollama may not be running or model not loaded",
-    );
+    const ollamaEmbedding = response.embeddings[0];
+
+    if (!ollamaEmbedding || ollamaEmbedding.length === 0) {
+      throw new Error(
+        "Failed to generate embedding - Ollama may not be running or model not loaded",
+      );
+    }
+
+    embedding = ollamaEmbedding;
+  } else {
+    // Use OpenAI in production via AI SDK
+    const { embeddings } = await embedMany({
+      model: openai.embedding("text-embedding-3-small"),
+      values: [text.trim()],
+    });
+
+    const openaiEmbedding = embeddings[0];
+
+    if (!openaiEmbedding || openaiEmbedding.length === 0) {
+      throw new Error("Failed to generate embedding from OpenAI");
+    }
+
+    embedding = openaiEmbedding;
   }
 
   // Check for NaN values
