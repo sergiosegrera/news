@@ -5,6 +5,26 @@ import { useState } from "react";
 import { useSource } from "@/lib/api/get-source";
 import { usePostSource } from "@/lib/api/post-source";
 
+
+const futureRelativeDate = (date: Date) => {
+    const now = new Date();
+    const diff = date.getTime() - now.getTime();
+    const minutes = Math.floor(diff / 60000);
+    const hours = Math.floor(diff / 3600000);
+    const days = Math.floor(diff / 86400000);
+    const weeks = Math.floor(diff / 604800000);
+    const months = Math.floor(diff / 2629746000);
+    const years = Math.floor(diff / 31556952000);
+
+    if (minutes < 1) return "just now";
+    if (minutes < 60) return `${minutes}m`;
+    if (hours < 24) return `${hours}h`;
+    if (days < 7) return `${days}d`;
+    if (weeks < 4) return `${weeks}w`;
+    if (months < 12) return `${months}mo`;
+    return `${years}y`;
+};
+
 const Sources = () => {
     const { data } = useSource();
     const addSource = usePostSource();
@@ -60,6 +80,7 @@ const Sources = () => {
                         <a href={source.link} className="flex-1">
                             {source.title}
                         </a>
+                        <p className="text-xs text-white/50">Refreshes in {futureRelativeDate(new Date(source.next_run_date))}</p>
                     </li>
                 ))}
             </ul>

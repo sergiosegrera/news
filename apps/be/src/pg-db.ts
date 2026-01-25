@@ -77,11 +77,11 @@ const getItems = async (
   limit: number,
   from: Date,
   to?: Date,
-): Promise<Item[]> => {
+): Promise<Omit<Item, "embedding">[]> => {
   const offset = page * limit;
 
   if (to) {
-    return await sql`
+    return await sql<Omit<Item, "embedding">[]>`
       select item_id as id, title, link, pub_date
       from item
       where pub_date >= ${from} and pub_date <= ${to}
@@ -90,7 +90,7 @@ const getItems = async (
     `;
   }
 
-  return await sql`
+  return await sql<Omit<Item, "embedding">[]>`
     select item_id as id, title, link, pub_date
     from item
     where pub_date >= ${from}
@@ -169,13 +169,13 @@ const getOrCreateUser = async (
       id: existingUser.user_id,
       created_at: existingUser.created_at,
       user_embedding: existingUser.embedding
-        ? new Float32Array(pgvector.fromSql(existingUser.embedding))
-        : new Float32Array(CONFIG.EMBEDDING_DIMENSIONS),
+        ? pgvector.fromSql(existingUser.embedding)
+        : new Array(CONFIG.EMBEDDING_DIMENSIONS).fill(0),
     };
   }
 
-  const zeroEmbedding = new Float32Array(CONFIG.EMBEDDING_DIMENSIONS);
-  const embedding = pgvector.toSql(Array.from(zeroEmbedding));
+  const zeroEmbedding = new Array(CONFIG.EMBEDDING_DIMENSIONS).fill(0);
+  const embedding = pgvector.toSql(zeroEmbedding);
 
   await sql`
     insert into "user" (user_id, created_at, embedding)
@@ -192,9 +192,9 @@ const getOrCreateUser = async (
 const updateUserEmbedding = async (
   sql: SQL,
   user_id: string,
-  new_embedding: Float32Array,
+  new_embedding: number[],
 ) => {
-  const embedding = pgvector.toSql(Array.from(new_embedding));
+  const embedding = pgvector.toSql(new_embedding);
 
   await sql`
     update "user"
@@ -218,7 +218,7 @@ const recordInteraction = async (
 const getUserInteractionHistory = async (
   sql: SQL,
   user_id: string,
-): Promise<Array<{ item_id: string; embedding: Float32Array }>> => {
+): Promise<Array<{ item_id: string; embedding: number[] }>> => {
   const rows = await sql`
     select ui.item_id, i.embedding
     from user_interaction ui
@@ -230,16 +230,17 @@ const getUserInteractionHistory = async (
 
   return rows.map((row: any) => ({
     item_id: row.item_id,
-    embedding: new Float32Array(pgvector.fromSql(row.embedding)),
+    embedding: pgvector.fromSql(row.embedding),
   }));
 };
 
 const getRankedItems = async (
   sql: SQL,
-  user_embedding: Float32Array,
+  user_embedding: number[],
   limit: number = 30,
   from: Date,
   to?: Date,
+  offset: number = 0,
 ): Promise<
   Array<{
     id: string;
@@ -257,9 +258,9 @@ const getRankedItems = async (
     console.warn(
       `Invalid user embedding length: ${user_embedding?.length ?? 0}, using zero vector`,
     );
-    user_embedding = new Float32Array(CONFIG.EMBEDDING_DIMENSIONS);
+    user_embedding = new Array(CONFIG.EMBEDDING_DIMENSIONS).fill(0);
   }
-  const embedding = pgvector.toSql(Array.from(user_embedding));
+  const embedding = pgvector.toSql(user_embedding);
 
   if (to) {
     return await sql`
@@ -269,6 +270,7 @@ const getRankedItems = async (
       where pub_date >= ${from} and pub_date <= ${to}
       order by embedding <=> ${embedding}
       limit ${limit}
+      offset ${offset}
     `;
   }
 
@@ -279,13 +281,14 @@ const getRankedItems = async (
     where pub_date >= ${from}
     order by embedding <=> ${embedding}
     limit ${limit}
+    offset ${offset}
   `;
 };
 
 const getItemEmbedding = async (
   sql: SQL,
   item_id: string,
-): Promise<Float32Array | null> => {
+): Promise<number[] | null> => {
   const [result] = await sql`
     select embedding
     from item
@@ -296,12 +299,12 @@ const getItemEmbedding = async (
     return null;
   }
 
-  return new Float32Array(pgvector.fromSql(result.embedding));
+  return pgvector.fromSql(result.embedding);
 };
 
 const getRankedItemsWithEmbeddings = async (
   sql: SQL,
-  user_embedding: Float32Array,
+  user_embedding: number[],
   limit: number = 30,
   from: Date,
   to?: Date,
@@ -312,12 +315,19 @@ const getRankedItemsWithEmbeddings = async (
     link: string;
     pub_date: Date;
     similarity: number;
-    embedding: Float32Array;
+    embedding: number[];
   }>
 > => {
-  const embedding = pgvector.toSql(Array.from(user_embedding));
+  const embedding = pgvector.toSql(user_embedding);
 
-  let rows: any[];
+  let rows: Array<{
+    item_id: string;
+    title: string;
+    link: string;
+    pub_date: Date;
+    similarity: number;
+    embedding: number[];
+  }>;
 
   if (to) {
     rows = await sql`
@@ -340,13 +350,32 @@ const getRankedItemsWithEmbeddings = async (
   }
 
   return rows.map((row) => ({
-    id: row.id,
+    id: row.item_id,
     title: row.title,
     link: row.link,
     pub_date: row.pub_date,
     similarity: row.similarity,
-    embedding: new Float32Array(pgvector.fromSql(row.embedding)),
+    embedding: pgvector.fromSql(row.embedding),
   }));
+};
+
+const SEARCH_TOLERANCE = 0.2;
+
+const searchItems = async (
+  sql: SQL,
+  search_embedding: number[],
+): Promise<Omit<Item, "embedding">[]> => {
+  const embedding = pgvector.toSql(search_embedding);
+
+  const rows = await sql`
+    select item_id as id, title, link, pub_date
+    from item
+    where 1 - (embedding <=> ${embedding}) > ${SEARCH_TOLERANCE}
+    order by embedding <=> ${embedding}
+    limit 10
+  `;
+
+  return rows;
 };
 
 export const createPgNewsDB = (sql: SQL): NewsDB => ({
@@ -366,9 +395,10 @@ export const createPgNewsDB = (sql: SQL): NewsDB => ({
     recordInteraction(sql, user_id, item_id, timestamp),
   getUserInteractionHistory: (user_id) =>
     getUserInteractionHistory(sql, user_id),
-  getRankedItems: (user_embedding, limit, from, to) =>
-    getRankedItems(sql, user_embedding, limit, from, to),
+  getRankedItems: (user_embedding, limit, from, to, offset) =>
+    getRankedItems(sql, user_embedding, limit, from, to, offset),
   getRankedItemsWithEmbeddings: (user_embedding, limit, from, to) =>
     getRankedItemsWithEmbeddings(sql, user_embedding, limit, from, to),
   getItemEmbedding: (item_id) => getItemEmbedding(sql, item_id),
+  searchItems: (search_embedding) => searchItems(sql, search_embedding),
 });

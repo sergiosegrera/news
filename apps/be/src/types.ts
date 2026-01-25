@@ -3,7 +3,7 @@ export type Item = {
   title: string;
   link: string;
   pub_date: Date;
-  embedding: Float32Array;
+  embedding: number[];
 };
 
 export type Source = {
@@ -21,6 +21,6 @@ export type Source = {
 
 export type User = {
   id: string;
-  user_embedding: Float32Array;
+  user_embedding: number[];
   created_at: Date;
 };

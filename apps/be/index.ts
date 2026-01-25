@@ -1,9 +1,13 @@
 import { SQL } from "bun";
 import { createApp } from "./src/app";
 import CONFIG from "./src/config";
+import { configure } from "./src/log";
 import { createPgNewsDB } from "./src/pg-db";
 import { addSource } from "./src/service";
 import { createUserEmbeddingService } from "./src/user-embedding-service";
+
+// Configure Logfire
+configure({ serviceName: "news-be", environment: CONFIG.NODE_ENV });
 
 if (!CONFIG.DATABASE_URL) {
   throw new Error("DATABASE_URL is not set");

@@ -27,6 +27,7 @@ export interface UserEmbeddingService {
     userId: string,
     limit?: number,
     days?: number,
+    offset?: number,
   ): Promise<
     Array<{
       id: string;
@@ -36,10 +37,7 @@ export interface UserEmbeddingService {
       similarity: number;
     }>
   >;
-  cosineDistance(
-    userEmbedding: Float32Array,
-    itemEmbedding: Float32Array,
-  ): number;
+  cosineDistance(userEmbedding: number[], itemEmbedding: number[]): number;
 }
 
 /**
@@ -48,13 +46,11 @@ export interface UserEmbeddingService {
  * - Adds new item embedding scaled by learning rate
  */
 const updateEmbedding = (
-  currentEmbedding: Float32Array,
-  itemEmbedding: Float32Array,
+  currentEmbedding: number[],
+  itemEmbedding: number[],
   learningRate: number,
   decayFactor: number,
-): Float32Array => {
-  const newEmbedding = new Float32Array(CONFIG.EMBEDDING_DIMENSIONS);
-
+): number[] => {
   for (let i = 0; i < CONFIG.EMBEDDING_DIMENSIONS; i++) {
     // Apply decay to existing interests
     const decayed = currentEmbedding[i]! * decayFactor;
@@ -62,10 +58,10 @@ const updateEmbedding = (
     // Add new interest scaled by learning rate
     const added = itemEmbedding[i]! * learningRate;
 
-    newEmbedding[i] = decayed + added;
+    currentEmbedding[i] = decayed + added;
   }
 
-  return newEmbedding;
+  return currentEmbedding;
 };
 
 /**
@@ -73,8 +69,8 @@ const updateEmbedding = (
  * Returns value between 0 (identical) and 2 (opposite), with 1 being orthogonal
  */
 const cosineDistance = (
-  userEmbedding: Float32Array,
-  itemEmbedding: Float32Array,
+  userEmbedding: number[],
+  itemEmbedding: number[],
 ): number => {
   let dotProduct = 0;
   let userMagnitude = 0;
@@ -150,18 +146,18 @@ const refreshUserEmbedding = async (
   }
 
   // Start with zero vector
-  const newEmbedding = new Float32Array(CONFIG.EMBEDDING_DIMENSIONS);
+  const newEmbedding = new Array(CONFIG.EMBEDDING_DIMENSIONS).fill(0);
 
   // Average all item embeddings from interaction history
   for (const { embedding } of history) {
     for (let i = 0; i < CONFIG.EMBEDDING_DIMENSIONS; i++) {
-      newEmbedding[i]! += embedding[i]!;
+      newEmbedding[i] += embedding[i];
     }
   }
 
   // Normalize
   for (let i = 0; i < CONFIG.EMBEDDING_DIMENSIONS; i++) {
-    newEmbedding[i] = newEmbedding[i]! / history.length;
+    newEmbedding[i] = newEmbedding[i] / history.length;
   }
 
   await db.updateUserEmbedding(userId, newEmbedding);
@@ -212,6 +208,7 @@ const getRankedItems = async (
   userId: string,
   limit: number = 30,
   days: number = 7,
+  offset: number = 0,
 ): Promise<
   Array<{
     id: string;
@@ -224,7 +221,7 @@ const getRankedItems = async (
   const user = await db.getOrCreateUser(userId);
   const from = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
-  return await db.getRankedItems(user.user_embedding, limit, from);
+  return await db.getRankedItems(user.user_embedding, limit, from, undefined, offset);
 };
 
 export const createUserEmbeddingService = (
@@ -236,8 +233,8 @@ export const createUserEmbeddingService = (
     handleUserClick(db, userId, itemId, learningRate, decayFactor),
   refreshUserEmbedding: (userId: string) => refreshUserEmbedding(db, userId),
   getUserStats: (userId: string) => getUserStats(db, userId),
-  getRankedItems: (userId: string, limit?: number, days?: number) =>
-    getRankedItems(db, userId, limit, days),
-  cosineDistance: (userEmbedding: Float32Array, itemEmbedding: Float32Array) =>
+  getRankedItems: (userId: string, limit?: number, days?: number, offset?: number) =>
+    getRankedItems(db, userId, limit, days, offset),
+  cosineDistance: (userEmbedding: number[], itemEmbedding: number[]) =>
     cosineDistance(userEmbedding, itemEmbedding),
 });

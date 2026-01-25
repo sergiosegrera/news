@@ -1,6 +1,12 @@
+import { openai } from "@ai-sdk/openai";
 import { cors } from "@elysiajs/cors";
+import { opentelemetry } from "@elysiajs/opentelemetry";
+import { streamText } from "ai";
 import { Elysia, t } from "elysia";
+import z from "zod";
 import type { NewsDB } from "./db";
+import { generateEmbedding } from "./embed";
+import logfire from "./log";
 import type { UserEmbeddingService } from "./user-embedding-service";
 
 const mapTime = (time: string) => {
@@ -32,6 +38,11 @@ export const createApp = (
         allowedHeaders: true,
         credentials: true,
         maxAge: 86400,
+      }),
+    )
+    .use(
+      opentelemetry({
+        serviceName: "news-be",
       }),
     )
     .get("/api/status", () => ({ status: "ok" }))
@@ -66,11 +77,17 @@ export const createApp = (
     )
     .get("/api/recommendations", async ({ query, set }) => {
       const userId = query.userId || "anonymous";
-      const limit = parseInt(query.limit || "30", 10);
+      const limit = parseInt(query.limit || "10", 10);
       const days = parseInt(query.days || "7", 10);
+      const offset = parseInt(query.offset || "0", 10);
 
       try {
-        const items = await embeddingService.getRankedItems(userId, limit, days);
+        const items = await embeddingService.getRankedItems(
+          userId,
+          limit,
+          days,
+          offset,
+        );
         return [...items];
       } catch (err) {
         set.status = 500;
@@ -99,6 +116,28 @@ export const createApp = (
         body: t.Object({
           userId: t.Optional(t.String()),
           itemId: t.String(),
+        }),
+      },
+    )
+    .post(
+      "/api/search",
+      async ({ body }) => {
+        const { query } = body;
+
+        const embedding = await generateEmbedding(query);
+
+        const items = await db.searchItems(embedding);
+
+        logfire.log("search", {
+          query,
+          items,
+        });
+
+        return [...items];
+      },
+      {
+        body: t.Object({
+          query: t.String(),
         }),
       },
     );

@@ -1,6 +1,6 @@
 import Link from "next/link";
-import Items from "@/components/items";
 import Recommendations from "@/components/recommendations";
+import SearchBar from "@/components/search-bar";
 
 export default function Home() {
   return (
@@ -11,6 +11,7 @@ export default function Home() {
           Sources
         </Link>
       </div>
+      <SearchBar />
       <div className="flex flex-col lg:flex-row gap-8">
         {/* <div className="flex-1">
           <Items />

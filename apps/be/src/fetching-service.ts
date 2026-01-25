@@ -1,7 +1,12 @@
 import { SQL } from "bun";
+import CONFIG from "./config";
 import type { NewsDB } from "./db";
+import log, { configure } from "./log";
 import { createPgNewsDB } from "./pg-db";
 import * as service from "./service";
+
+// Configure Logfire for this worker context
+configure({ serviceName: "fetching-service", environment: CONFIG.NODE_ENV });
 
 declare var self: Worker;
 
@@ -18,10 +23,9 @@ const init = (conn: SQL) => {
 const start = async (db: NewsDB) => {
   await db.init();
 
-  postMessage("started");
+  log.info("Fetching service started");
 
   while (true) {
-    postMessage("running");
     await service.runPending(db);
     await Bun.sleep(FETCH_INTERVAL);
   }
@@ -43,4 +47,5 @@ if (!db_url) {
 
 // Auto-start when run as a worker
 const fetchingService = createFetchingService(db_url);
+
 fetchingService.start();

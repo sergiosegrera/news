@@ -1,16 +1,16 @@
 import { openai } from "@ai-sdk/openai";
-import { embedMany } from "ai";
+import { embed } from "ai";
 import ollama from "ollama";
 import CONFIG from "./config";
 import type { ParsedItem } from "./rss-parsers";
 import type { Item } from "./types";
 
-export const embed = async (text: string): Promise<Float32Array> => {
+export const generateEmbedding = async (text: string): Promise<number[]> => {
   if (!text || text.trim().length === 0) {
     throw new Error("Cannot embed empty text");
   }
 
-  let embedding: number[];
+  let result_embedding: number[];
 
   if (CONFIG.IS_DEVELOPMENT) {
     // Use Ollama in development
@@ -20,46 +20,40 @@ export const embed = async (text: string): Promise<Float32Array> => {
       dimensions: CONFIG.EMBEDDING_DIMENSIONS,
     });
 
-    const ollamaEmbedding = response.embeddings[0];
+    const embedding = response.embeddings[0];
 
-    if (!ollamaEmbedding || ollamaEmbedding.length === 0) {
+    if (!embedding || embedding.length === 0) {
       throw new Error(
         "Failed to generate embedding - Ollama may not be running or model not loaded",
       );
     }
 
-    embedding = ollamaEmbedding;
+    result_embedding = embedding;
   } else {
     // Use OpenAI in production via AI SDK
-    const { embeddings } = await embedMany({
+    const { embedding } = await embed({
       model: openai.embedding("text-embedding-3-small"),
-      values: [text.trim()],
+      value: text.trim(),
+      experimental_telemetry: {
+        isEnabled: true,
+      },
     });
 
-    const openaiEmbedding = embeddings[0];
-
-    if (!openaiEmbedding || openaiEmbedding.length === 0) {
+    if (!embedding || embedding.length === 0) {
       throw new Error("Failed to generate embedding from OpenAI");
     }
 
-    embedding = openaiEmbedding;
+    result_embedding = embedding;
   }
 
   // Check for NaN values
-  const floatArray = new Float32Array(embedding);
-  for (let i = 0; i < floatArray.length; i++) {
-    if (Number.isNaN(floatArray[i])) {
-      throw new Error("Embedding contains NaN values");
-    }
-  }
-
-  return floatArray;
+  return result_embedding;
 };
 
 export const embedItem = async (
   item: ParsedItem,
 ): Promise<Omit<Item, "id">> => {
-  const embedding = await embed(item.title);
+  const embedding = await generateEmbedding(item.title);
 
   return {
     title: item.title,
