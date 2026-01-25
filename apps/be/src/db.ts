@@ -39,6 +39,7 @@ export interface NewsDB {
       link: string;
       pub_date: Date;
       similarity: number;
+      source_id: string;
     }>
   >;
   getRankedItemsWithEmbeddings(

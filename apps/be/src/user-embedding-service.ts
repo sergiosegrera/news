@@ -35,6 +35,7 @@ export interface UserEmbeddingService {
       link: string;
       pub_date: Date;
       similarity: number;
+      source_id: string;
     }>
   >;
   cosineDistance(userEmbedding: number[], itemEmbedding: number[]): number;
@@ -216,12 +217,19 @@ const getRankedItems = async (
     link: string;
     pub_date: Date;
     similarity: number;
+    source_id: string;
   }>
 > => {
   const user = await db.getOrCreateUser(userId);
   const from = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
-  return await db.getRankedItems(user.user_embedding, limit, from, undefined, offset);
+  return await db.getRankedItems(
+    user.user_embedding,
+    limit,
+    from,
+    undefined,
+    offset,
+  );
 };
 
 export const createUserEmbeddingService = (
@@ -233,8 +241,12 @@ export const createUserEmbeddingService = (
     handleUserClick(db, userId, itemId, learningRate, decayFactor),
   refreshUserEmbedding: (userId: string) => refreshUserEmbedding(db, userId),
   getUserStats: (userId: string) => getUserStats(db, userId),
-  getRankedItems: (userId: string, limit?: number, days?: number, offset?: number) =>
-    getRankedItems(db, userId, limit, days, offset),
+  getRankedItems: (
+    userId: string,
+    limit?: number,
+    days?: number,
+    offset?: number,
+  ) => getRankedItems(db, userId, limit, days, offset),
   cosineDistance: (userEmbedding: number[], itemEmbedding: number[]) =>
     cosineDistance(userEmbedding, itemEmbedding),
 });

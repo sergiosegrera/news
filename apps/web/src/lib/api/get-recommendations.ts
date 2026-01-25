@@ -1,4 +1,4 @@
-import { useQuery, useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api } from "./client";
 
 const getRecommendations = async (
@@ -25,13 +25,7 @@ const getRecommendations = async (
     throw new Error(data.error);
   }
 
-  return data as Array<{
-    id: string;
-    title: string;
-    link: string;
-    pub_date: Date;
-    similarity: number;
-  }>;
+  return data;
 };
 
 export const useRecommendations = (userId: string, enabled: boolean = true) => {
@@ -63,7 +57,8 @@ export const useInfiniteRecommendations = (
 ) => {
   return useInfiniteQuery({
     queryKey: ["recommendations-infinite", userId, limit, days],
-    queryFn: ({ pageParam = 0 }) => getRecommendations(userId, limit, days, pageParam),
+    queryFn: ({ pageParam = 0 }) =>
+      getRecommendations(userId, limit, days, pageParam),
     getNextPageParam: (lastPage, allPages) => {
       // If the last page has fewer items than the limit, we've reached the end
       if (lastPage.length < limit) {

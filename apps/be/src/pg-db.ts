@@ -248,6 +248,7 @@ const getRankedItems = async (
     link: string;
     pub_date: Date;
     similarity: number;
+    source_id: string;
   }>
 > => {
   // Validate embedding has correct dimensions
@@ -264,7 +265,7 @@ const getRankedItems = async (
 
   if (to) {
     return await sql`
-      select item_id as id, title, link, pub_date,
+      select item_id as id, title, link, pub_date, source_id,
              1 - (embedding <=> ${embedding}) as similarity
       from item
       where pub_date >= ${from} and pub_date <= ${to}
@@ -275,7 +276,7 @@ const getRankedItems = async (
   }
 
   return await sql`
-    select item_id as id, title, link, pub_date,
+    select item_id as id, title, link, pub_date, source_id,
            1 - (embedding <=> ${embedding}) as similarity
     from item
     where pub_date >= ${from}

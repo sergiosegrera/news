@@ -1,7 +1,10 @@
 "use client";
 
+import type { Source } from "@apps/be/src/types";
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteRecommendations } from "@/lib/api/get-recommendations";
+import { useSource } from "@/lib/api/get-source";
 import { useRecordClick } from "@/lib/api/record-interaction";
 
 // Utility functions shared with items.tsx
@@ -51,16 +54,19 @@ const TIME_FILTERS: TimeFilter[] = [
   { label: "All Time", days: 365 * 10 },
 ];
 
+const getSourceFavicon = (sources: Source[], sourceId: string) => {
+  const source = sources.find((s) => s.id === sourceId);
+  return source?.favicon_url || "";
+};
+
 const Recommendations = () => {
+  const { data: sources } = useSource();
   const [userId] = useState("default-user"); // In a real app, this would come from auth
-  const [selectedFilter, setSelectedFilter] = useState<TimeFilter>(TIME_FILTERS[0]); // Default to "Today"
-  const {
-    data,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-    isLoading,
-  } = useInfiniteRecommendations(userId, 10, selectedFilter.days);
+  const [selectedFilter, setSelectedFilter] = useState<TimeFilter>(
+    TIME_FILTERS[0],
+  ); // Default to "Today"
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } =
+    useInfiniteRecommendations(userId, 10, selectedFilter.days);
   const recordClick = useRecordClick();
   const observerTarget = useRef<HTMLDivElement>(null);
 
@@ -92,7 +98,7 @@ const Recommendations = () => {
           fetchNextPage();
         }
       },
-      { threshold: 0.1 }
+      { threshold: 0.1 },
     );
 
     const currentTarget = observerTarget.current;
@@ -128,16 +134,30 @@ const Recommendations = () => {
 
       <ul>
         {recommendations.map((item, i) => (
-          <li key={item.id} className="flex items-baseline overflow-hidden gap-2">
-            <span className="font-mono w-8 text-slate-500 text-right flex-shrink-0">{i + 1}.</span>
+          <li
+            key={item.id}
+            className="flex items-baseline overflow-hidden gap-2"
+          >
+            <span className="font-mono w-8 text-slate-500 text-right flex-shrink-0">
+              {i + 1}.
+            </span>
             <div className="flex flex-col">
-              <a
-                href={item.link}
-                onClick={() => handleItemClick(item.id)}
-                className="hover:underline"
-              >
-                {decodeEntities(item.title)}
-              </a>
+              <div className="flex gap-2 w-full items-center">
+                <Image
+                  src={getSourceFavicon(sources || [], item.source_id)}
+                  alt={item.title}
+                  width={16}
+                  height={16}
+                  unoptimized
+                />
+                <a
+                  href={item.link}
+                  onClick={() => handleItemClick(item.id)}
+                  className="hover:underline"
+                >
+                  {decodeEntities(item.title)}
+                </a>
+              </div>
               <div className="flex gap-2">
                 <a
                   href={item.link}
@@ -149,7 +169,9 @@ const Recommendations = () => {
                   {relativeDate(new Date(item.pub_date))} ago
                 </span>
                 {item.similarity && (
-                  <span className={`text-xs font-medium ${getMatchColor(item.similarity)}`}>
+                  <span
+                    className={`text-xs font-medium ${getMatchColor(item.similarity)}`}
+                  >
                     {formatSimilarity(item.similarity)}% match
                   </span>
                 )}
@@ -160,16 +182,25 @@ const Recommendations = () => {
       </ul>
 
       {/* Intersection observer target */}
-      <div ref={observerTarget} className="h-10 flex items-center justify-center mt-4">
-        {isFetchingNextPage && <span className="text-sm text-slate-500">Loading more...</span>}
+      <div
+        ref={observerTarget}
+        className="h-10 flex items-center justify-center mt-4"
+      >
+        {isFetchingNextPage && (
+          <span className="text-sm text-slate-500">Loading more...</span>
+        )}
         {!hasNextPage && recommendations.length > 0 && (
-          <span className="text-sm text-slate-500">No more recommendations</span>
+          <span className="text-sm text-slate-500">
+            No more recommendations
+          </span>
         )}
       </div>
 
       {isLoading && (
         <div className="flex items-center justify-center py-8">
-          <span className="text-sm text-slate-500">Loading recommendations...</span>
+          <span className="text-sm text-slate-500">
+            Loading recommendations...
+          </span>
         </div>
       )}
     </div>
